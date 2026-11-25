@@ -1,1 +1,2 @@
 - Used Gemini to generate an initial typst template
+- Used opencode to generate a base Makefile for the project

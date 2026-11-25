@@ -33,7 +33,7 @@
 )
 
 #set text(
-  font: ("Inter", "Helvetica Neue", "Arial", "Liberation Sans"),
+  font: ("Inter", "Liberation Sans"),
   size: 11pt,
   fill: luma(30),
   lang: "en"
