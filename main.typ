@@ -116,20 +116,17 @@
 
 // --- Document Content / Placeholders ---
 
-#question(1, title: "Algorithmic Complexity")[
-  Explain the difference between $O(n log n)$ and $O(n^2)$ time complexity. Provide a brief example of a sorting algorithm for each.
+#question(1, title: "Explain the formula for W")[
+  The homework description states $W = T_C dot (1 − F) / (F dot a)$. Why?
 ]
 
 #answer[
-  Replace this placeholder text with your response to Question 1. 
-  
-  You can include inline math like $T(n) = 2T(n/2) + O(n)$, display equations:
+  The serial work is done in `shared_work`, is denoted by $C$, and the parallel work, which is many iterations of `private_work(1)` = $a$ is done, which is $W dot a$. So, the serial fraction $F = C / (W dot a) + C$. Therefore, we obtain
 
-  $sum_(i=1)^n i = (n(n+1)) / 2$
-
-  or bulleted lists:
-  - *Merge Sort:* Operates in $O(n log n)$ time across all cases.
-  - *Bubble Sort:* Operates in $O(n^2)$ time in the average and worst cases.
+  $F dot (W dot a + C) &= C \
+  F dot W dot a + F dot C &= C \
+  F dot W dot a &= C (1 - F) \
+  W &= C dot (1 - F) / (W dot a) $
 ]
 
 #question(2, title: "Code Implementation")[
