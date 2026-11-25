@@ -1,2 +1,5 @@
 - Used Gemini to generate an initial typst template
 - Used opencode to generate a base Makefile for the project
+- Asked Gemini whether the current code measured time correctly because the code output differed from hyperfine's output (it didn't. I forgot to include seconds. And TOTAL_ITERS was too small, therefore subject to noise)
+
+
