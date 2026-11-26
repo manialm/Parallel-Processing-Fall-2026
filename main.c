@@ -11,7 +11,25 @@ static long diff_ns(struct timespec start, struct timespec end) {
          (end.tv_nsec - start.tv_nsec);
 }
 
+void time_private_work() {
+  struct timespec priavte_start, private_end;
+  const int N = 1000;
+  long ns = 0;
+  for (int i = 0; i < N; i++) {
+    clock_gettime(CLOCK_MONOTONIC, &private_start);
+    uint64_t h = private_work(i, 1);
+    clock_gettime(CLOCK_MONOTONIC, &private_end);
+    ns += diff_ns(shared_start, shared_end);
+  }
+
+  double a = (double)(ns) / N;
+  printf("a: private_work(1) = %lf\n", a);
+}
+
 int main() {
+  time_private_work();
+  return 0;
+
   struct timespec total_start, total_end;
   clock_gettime(CLOCK_MONOTONIC, &total_start);
 
