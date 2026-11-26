@@ -126,7 +126,7 @@
   $F dot (W dot a + C) &= C \
   F dot W dot a + F dot C &= C \
   F dot W dot a &= C (1 - F) \
-  W &= C dot (1 - F) / (W dot a) $
+  W &= C dot (1 - F) / (F dot a) $
 ]
 
 #question(2, title: "Code Implementation")[
