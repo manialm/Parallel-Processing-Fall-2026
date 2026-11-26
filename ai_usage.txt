@@ -2,4 +2,11 @@
 - Used opencode to generate a base Makefile for the project
 - Asked Gemini whether the current code measured time correctly because the code output differed from hyperfine's output (it didn't. I forgot to include seconds. And TOTAL_ITERS was too small, therefore subject to noise)
 
+- Asked Gemini: "i have no idea what a barrier is. what does this mean
+
+
+- Time the parallel region only. Use a pthread_barrier_t so all threads start together, and start the timer after the barrier."
+:)
+
+Asked it to write an example so I could read, understand and adapt to our own code.
 
