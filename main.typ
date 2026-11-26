@@ -129,19 +129,12 @@
   W &= C dot (1 - F) / (F dot a) $
 ]
 
-#question(2, title: "Code Implementation")[
-  Write a short recursive function in Python to compute the $n$-th Fibonacci number.
+#question(2, title: "Calculating `a`")[
+  `private_work(1)`
 ]
 
 #answer[
-  Here is the implementation placeholder:
-
-  ```python
-  def fibonacci(n: int) -> int:
-      if n <= 1:
-          return n
-      return fibonacci(n - 1) + fibonacci(n - 2)
-      ```
+  Calculating `a = private_work(1)` resulted in the number 118ns.
 ]
 
 #question(3)[
