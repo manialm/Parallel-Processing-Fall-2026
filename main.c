@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <time.h>
 
-const int C = 64;
+const int C = 16;
 const int W = 1;
 
 shared_t S;

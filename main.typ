@@ -136,7 +136,7 @@
 ]
 
 #answer[
-  We ran `make run N=2`, `make run N=4`, and `make run N=16` with no lock, $C = 64$, $W = 1$, and `TOTAL_ITERS = 100000`. The `volatile` declaration is needed so the compiler does not keep shared counter and bucket writes in registers or optimize away repeated memory accesses. We want to see the _memory_ race happen. Without synchronization, parallel increments such as `S.hist[x >> 58]++` and `S.total++` are read-modify-write operations that different threads can interleave, losing updates.
+  I ran `make run N=2`, `make run N=4`, and `make run N=16` with no lock, $C = 64$, $W = 1$, and `TOTAL_ITERS = 100000`. The `volatile` declaration is needed so the compiler does not keep shared counter and bucket writes in registers or optimize away repeated memory accesses. We want to see the _memory_ race happen. Without synchronization, parallel increments such as `S.hist[x >> 58]++` and `S.total++` are read-modify-write operations that different threads can interleave, losing updates.
 
   #grid(
     columns: (1fr, 1fr),
@@ -145,7 +145,7 @@
       #table(
         columns: (auto, 1fr, 1fr, 1fr),
         inset: 3pt,
-        align: (left, right, right, right),
+        align: center,
         stroke: 0.4pt + luma(180),
         [*i*], [*N=2*], [*N=4*], [*N=16*],
         [0], [98780], [97343], [76325],
@@ -186,7 +186,7 @@
       #table(
         columns: (auto, 1fr, 1fr, 1fr),
         inset: 3pt,
-        align: (left, right, right, right),
+        align: center,
         stroke: 0.4pt + luma(180),
         [*i*], [*N=2*], [*N=4*], [*N=16*],
         [32], [98404], [97125], [74594],
@@ -222,10 +222,25 @@
         [62], [98203], [96614], [74799],
         [63], [98544], [97015], [75090],
       )
-    ]
+    ],
   )
 
-  The expected total and histogram sum are both $100000$. The observed `S.total` values were $95974$ for $N=2$, $93989$ for $N=4$, and $71538$ for $N=16$, so the undercount grew with contention. The bucket values also differ from the serial result, confirming a correctness failure in addition to the lost shared counter updates. This necessitates the usage of locks for mutual exclusion.
+  The expected total and histogram sum are both $100000$. The observed `S.total` values were $95974$ for $N=2$, $93989$ for $N=4$, and $71538$ for $N=16$, so the undercount grew with $N$. The bucket values also differ from the serial result, confirming a correctness failure in addition to the lost shared counter updates.
+
+  For a smaller critical section, $C = 16$, I repeated the runs:
+
+  #table(
+    columns: (1fr, 1fr),
+    inset: 8pt,
+    align: center,
+    stroke: 0.5pt + luma(180),
+    [*$N$*], [*Observed `S.total`*],
+    [2], [99034],
+    [4], [81259],
+    [16], [51855],
+  )
+
+  I saw a larger drop in S.total when lowering C to 16. I think it is because shorter `shared_work` critical section make threads collide on `S.total` and `S.hist` more frequently.
 ]
 
 #task(1, title: "Explain the formula for W")[
