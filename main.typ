@@ -4,7 +4,7 @@
 #let author_name = "Mani Alimadadi"
 #let student_number = "40532345"
 
-#let accent_color = rgb("#2b547e") 
+#let accent_color = rgb("#2b547e")
 
 // --- Page & Typography Setup ---
 #set page(
@@ -29,14 +29,14 @@
       #h(1fr)
       Page #counter(page).display("1 of 1", both: true)
     ]
-  }
+  },
 )
 
 #set text(
   font: ("Inter", "Liberation Sans"),
   size: 13pt,
   fill: luma(30),
-  lang: "en"
+  lang: "en",
 )
 
 #set par(
@@ -47,7 +47,7 @@
 // --- Custom Helper Components ---
 
 // Clean styled box for Questions
-#let task(number, title: none, body) = {
+#let item(label, number, title: none, body) = {
   v(1.2em)
   block(
     width: 100%,
@@ -58,11 +58,11 @@
     breakable: false,
     [
       #text(weight: "bold", fill: accent_color, size: 11.5pt)[
-        Task #number #if title != none [: #title]
+        #label #number #if title != none [: #title]
       ]
       #v(4pt)
       #body
-    ]
+    ],
   )
   v(0.6em)
 }
@@ -78,23 +78,23 @@
 // --- Title Page ---
 #page(header: none, footer: none)[
   #v(1fr)
-  
+
   // Top accent bar
   #rect(width: 4cm, height: 4pt, fill: accent_color, radius: 2pt)
   #v(1em)
-  
+
   #v(-0.4em)
   #text(size: 28pt, weight: "bold", fill: luma(20))[
     #unit_title
   ]
-  
+
   #v(0.5em)
   #text(size: 16pt, fill: luma(90))[
     #assignment_title
   ]
-  
+
   #v(2fr)
-  
+
   // Author & Student Details Card
   #block(
     width: 100%,
@@ -108,19 +108,33 @@
         text(weight: "bold", fill: luma(100))[Author:], text(weight: "semibold")[#author_name],
         text(weight: "bold", fill: luma(100))[Student Number:], [#student_number],
       )
-    ]
+    ],
   )
-  
+
   #v(0.5fr)
 ]
 
 // --- Document Content / Placeholders ---
 
-#task("1a", "1a. Calibration table. For F = 0.5 and F = 0.1, show W, C and F_measured.")
+#item("Aside", 1, title: "Explain the formula for W")[
+  The homework description states $W = T_C dot (1 − F) / (F dot a)$. Why?
+]
 
 #answer[
-  We ran `make measure` to calibrate the work ratios.
-  
+  The serial work is done in `shared_work`, is denoted by $C$, and the parallel work, which is many iterations of `private_work(1)` = $a$ is done, which is $W dot a$. So, the serial fraction $F = C / (W dot a) + C$. Therefore, we obtain
+
+  $F dot (W dot a + C) &= C \
+  F dot W dot a + F dot C &= C \
+  F dot W dot a &= C (1 - F) \
+  W &= C dot (1 - F) / (F dot a)$
+]
+
+
+#item("Task", "1a", "1a. Calibration table. For F = 0.5 and F = 0.1, show W, C and F_measured.")
+
+#answer[
+  I ran `make measure` to calibrate the work ratios.
+
   #table(
     columns: (1fr, 1fr, 1fr, 1fr, 1fr, 1fr, 1fr),
     inset: 8pt,
@@ -132,7 +146,7 @@
   )
 ]
 
-#task("1b", title: "No lock. Histogram race at N = 2, 4, and 16")[
+#item("Task", "1b", title: "No lock. Histogram race at N = 2, 4, and 16")[
 ]
 
 #answer[
@@ -225,7 +239,7 @@
     ],
   )
 
-  The expected total and histogram sum are both $100000$. The observed `S.total` values were $95974$ for $N=2$, $93989$ for $N=4$, and $71538$ for $N=16$, so the undercount grew with $N$. The bucket values also differ from the serial result, confirming a correctness failure in addition to the lost shared counter updates.
+  The expected total and histogram sum are both $100000$. I guessed, by increasing the number of threads, there would be more opportunity for race conditions to happen. I checked by measuring `S.total` values, which were $95974$ for $N=2$, $93989$ for $N=4$, and $71538$ for $N=16$, so the undercount did grow with $N$, confirming the prediction. The bucket values also differ from the serial result, confirming a correctness failure in addition to the lost shared counter updates.
 
   For a smaller critical section, $C = 16$, I repeated the runs:
 
@@ -240,34 +254,25 @@
     [16], [51855],
   )
 
-  I saw a larger drop in S.total when lowering C to 16. I think it is because shorter `shared_work` critical section make threads collide on `S.total` and `S.hist` more frequently.
+  I saw a larger drop in `S.total` when lowering C to 16. I think it is because shorter `shared_work` critical section make threads collide on `S.total` and `S.hist` more frequently.
 ]
 
-#task(1, title: "Explain the formula for W")[
-  The homework description states $W = T_C dot (1 − F) / (F dot a)$. Why?
-]
 
-#answer[
-  The serial work is done in `shared_work`, is denoted by $C$, and the parallel work, which is many iterations of `private_work(1)` = $a$ is done, which is $W dot a$. So, the serial fraction $F = C / (W dot a) + C$. Therefore, we obtain
+#item("Task", "2", title: "Peterson's Lock (2 Threads)")[
 
-  $F dot (W dot a + C) &= C \
-  F dot W dot a + F dot C &= C \
-  F dot W dot a &= C (1 - F) \
-  W &= C dot (1 - F) / (F dot a) $
-]
-
-#task(2, title: "Calculating `a`")[
-  `private_work(1)`
+  Implement Peterson's lock as in the lecture slides (occupied[2] and last). Protect S->total and stress-test it
 ]
 
 #answer[
-  Calculating `a = private_work(1)` resulted in the number 118ns.
+  
 ]
 
-#task(3)[
-Placeholder for a question without an optional subtitle. Simply delete or duplicate these #task and #answer blocks as needed for your assignment.
+#item("Task", "2", title: "What can go wrong")[
+  1. What can the compiler do wrong with variant A?
+  2. What can the CPU do wrong in variant B? (Hint: a store waits in a store buffer while a later load runs first, called StoreLoad reordering. Draw a timeline of two threads showing both entering the critical section.)
 ]
 
 #answer[
-Your final answer goes here.
+  1. in variant A, a plain `int` is used, which has no protection against concurrency. During optimization the compiler might assume the variable is never changed in another thread, attempting to cache it in a register and not reading it from memory. But that will result in one thread reading a stale value for `occupied[other]` or `last`, being fooled that the lock is held by another thread and it will loop indefinitely.
+  2. This happens rarely (because this variant performs better than plain int), but if the setting of `occupied[me]` is stored in the store buffer of each thread and not yet commited to memory, then both threads will read a stale value for `occupied` assuming it is unoccupied and thus entering the critical section at the same time.
 ]

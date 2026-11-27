@@ -1,17 +1,17 @@
 CC      ?= gcc
-CFLAGS  ?= -O2 -Wall -Wextra -std=c11 -pthread
+CFLAGS  ?= -O2 -Wall -Wextra -std=c11 -pthread -DUSE_PAUSE
 LDFLAGS ?=
 LDLIBS  ?= -pthread
 TYPST   ?= typst
 
 BUILD   := build
 TARGET  := $(BUILD)/hw1
-SRCS    := main.c log.c
+SRCS    := main.c log.c peterson.c tas.c ttas.c ttas_backoff.c ticket.c pthread_lock.c
 OBJS    := $(SRCS:%.c=$(BUILD)/%.o)
 DEPS    := $(OBJS:.o=.d)
 PDF     := $(BUILD)/main.pdf
 
-.PHONY: all run measure pdf clean
+.PHONY: all run measure pdf clean record-serial check-runs
 
 all: $(TARGET) $(PDF)
 
@@ -28,9 +28,17 @@ $(BUILD):
 	mkdir -p $@
 
 N ?= 16
+F ?= 0.5
+LOCK ?= no_lock
 
 run: $(TARGET)
-	./$(TARGET) $(N)
+	./$(TARGET) $(N) $(F) $(LOCK)
+
+record-serial:
+	python3 check_runs.py --record-serial
+
+check-runs:
+	python3 check_runs.py --lock $(LOCK) --N $(N) --F $(F) --runs 3
 
 measure: $(BUILD)/measure
 	./$(BUILD)/measure
