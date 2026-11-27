@@ -75,6 +75,26 @@
   v(1em)
 }
 
+#let peterson_results(path) = {
+  let rows = csv(path).slice(1)
+  let cells = rows.map(row => (
+    row.at(2),
+    row.at(3),
+    row.at(4),
+    row.at(6),
+    row.at(7),
+    if row.at(11) == "correct" { "Yes" } else if row.at(11) == "timeout" { "Timeout" } else { "No" },
+  )).flatten()
+  table(
+    columns: 6,
+    inset: 5pt,
+    align: center,
+    stroke: 0.4pt + luma(180),
+    [*F*], [*Run*], [*Time (s)*], [*Speedup*], [*Karp-Flatt e*], [*Correct?*],
+    ..cells,
+  )
+}
+
 // --- Title Page ---
 #page(header: none, footer: none)[
   #v(1fr)
@@ -264,7 +284,18 @@
 ]
 
 #answer[
-  
+  The tables show the three runs for each target serial fraction. Correctness is checked against the serial result, including `S.total`, `max_score`, and every histogram bucket.
+
+  *A. Plain*
+  #peterson_results("csv/peterson_plain.csv")
+
+  *B. Volatile*
+  #peterson_results("csv/peterson_volatile.csv")
+
+  *C. Fixed (C11 atomics)*
+  #peterson_results("csv/peterson_fixed.csv")
+
+  Plain and volatile were incorrect in all six runs; the fixed atomic variant was correct in all six runs. No runs timed out. Out of curiousity, I experimented with more relaxed ordering than sequential consistency for the atomics version, and it resulted in incorrect results.
 ]
 
 #item("Task", "2", title: "What can go wrong")[

@@ -1,5 +1,11 @@
 CC      ?= gcc
-CFLAGS  ?= -O2 -Wall -Wextra -std=c11 -pthread -DUSE_PAUSE
+CFLAGS  ?= -O2 -Wall -Wextra -std=c11 -pthread
+
+USE_PAUSE ?= 1
+ifeq ($(USE_PAUSE),1)
+	CFLAGS += -DUSE_PAUSE
+endif
+
 LDFLAGS ?=
 LDLIBS  ?= -pthread
 TYPST   ?= typst
@@ -19,7 +25,7 @@ $(TARGET): $(OBJS) | $(BUILD)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 $(BUILD)/%.o: %.c | $(BUILD)
-	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c -o $@ $<
 
 $(PDF): main.typ | $(BUILD)
 	$(TYPST) compile $< $@

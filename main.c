@@ -42,8 +42,7 @@ ticket_lock_t ticket_state;
 pthread_lock_t mutex_state;
 pthread_barrier_t start_barrier;
 
-static void (*selected_lock)(int);
-static void (*selected_unlock)(int);
+static void *(*selected_worker)(void *);
 
 const int TOTAL_ITERS = 10000000;
 
@@ -106,69 +105,113 @@ void *generate_hist_no_lock(void *arguments) {
   return NULL;
 }
 
-static void *generate_hist_locked(void *arguments) {
-  generate_hist_arg_t *args = (generate_hist_arg_t *)arguments;
-  size_t t = args->t;
-  pthread_barrier_wait(&start_barrier);
-  for (uint64_t i = t; i < TOTAL_ITERS; i += args->n) {
-    uint64_t h = private_work(i, W);
-    selected_lock((int)t);
-    shared_work(&S, h, C);
-    selected_unlock((int)t);
-  }
-  return NULL;
+static inline void acquire_peterson_plain(size_t tid) {
+  peterson_plain_lock(&plain_lock, (int)tid);
+}
+static inline void release_peterson_plain(size_t tid) {
+  peterson_plain_unlock(&plain_lock, (int)tid);
+}
+static inline void acquire_peterson_volatile(size_t tid) {
+  peterson_volatile_lock(&volatile_lock, (int)tid);
+}
+static inline void release_peterson_volatile(size_t tid) {
+  peterson_volatile_unlock(&volatile_lock, (int)tid);
+}
+static inline void acquire_peterson_fixed(size_t tid) {
+  peterson_fixed_lock(&fixed_lock, (int)tid);
+}
+static inline void release_peterson_fixed(size_t tid) {
+  peterson_fixed_unlock(&fixed_lock, (int)tid);
+}
+static inline void acquire_tas(size_t tid) {
+  (void)tid;
+  tas_lock(&tas_state);
+}
+static inline void release_tas(size_t tid) {
+  (void)tid;
+  tas_unlock(&tas_state);
+}
+static inline void acquire_ttas(size_t tid) {
+  (void)tid;
+  ttas_lock(&ttas_state);
+}
+static inline void release_ttas(size_t tid) {
+  (void)tid;
+  ttas_unlock(&ttas_state);
+}
+static inline void acquire_ttas_backoff(size_t tid) {
+  (void)tid;
+  ttas_backoff_lock(&ttas_backoff_state);
+}
+static inline void release_ttas_backoff(size_t tid) {
+  (void)tid;
+  ttas_backoff_unlock(&ttas_backoff_state);
+}
+static inline void acquire_ticket(size_t tid) {
+  (void)tid;
+  ticket_lock(&ticket_state);
+}
+static inline void release_ticket(size_t tid) {
+  (void)tid;
+  ticket_unlock(&ticket_state);
+}
+static inline void acquire_mutex(size_t tid) {
+  (void)tid;
+  pthread_lock_acquire(&mutex_state);
+}
+static inline void release_mutex(size_t tid) {
+  (void)tid;
+  pthread_lock_release(&mutex_state);
 }
 
-#define DEFINE_LOCK_ADAPTER(name, lock_fn, unlock_fn, state)                  \
-  static void name##_acquire(int tid) {                                       \
-    (void)tid;                                                                \
-    lock_fn(&state);                                                         \
-  }                                                                           \
-  static void name##_release(int tid) {                                       \
-    (void)tid;                                                                \
-    unlock_fn(&state);                                                       \
+#define DEFINE_LOCKED_WORKER(name, acquire, release)                         \
+  static void *name(void *arguments) {                                       \
+    generate_hist_arg_t *args = (generate_hist_arg_t *)arguments;            \
+    size_t t = args->t;                                                       \
+    pthread_barrier_wait(&start_barrier);                                    \
+    for (uint64_t i = t; i < TOTAL_ITERS; i += args->n) {                     \
+      uint64_t h = private_work(i, W);                                        \
+      acquire(t);                                                             \
+      shared_work(&S, h, C);                                                  \
+      release(t);                                                             \
+    }                                                                         \
+    return NULL;                                                              \
   }
 
-static void plain_acquire(int tid) { peterson_plain_lock(&plain_lock, tid); }
-static void plain_release(int tid) { peterson_plain_unlock(&plain_lock, tid); }
-static void volatile_acquire(int tid) { peterson_volatile_lock(&volatile_lock, tid); }
-static void volatile_release(int tid) { peterson_volatile_unlock(&volatile_lock, tid); }
-static void fixed_acquire(int tid) { peterson_fixed_lock(&fixed_lock, tid); }
-static void fixed_release(int tid) { peterson_fixed_unlock(&fixed_lock, tid); }
-DEFINE_LOCK_ADAPTER(tas, tas_lock, tas_unlock, tas_state)
-DEFINE_LOCK_ADAPTER(ttas, ttas_lock, ttas_unlock, ttas_state)
-DEFINE_LOCK_ADAPTER(ttas_backoff, ttas_backoff_lock, ttas_backoff_unlock,
-                    ttas_backoff_state)
-DEFINE_LOCK_ADAPTER(ticket, ticket_lock, ticket_unlock, ticket_state)
-DEFINE_LOCK_ADAPTER(mutex, pthread_lock_acquire, pthread_lock_release, mutex_state)
+DEFINE_LOCKED_WORKER(generate_hist_peterson_plain, acquire_peterson_plain,
+                     release_peterson_plain)
+DEFINE_LOCKED_WORKER(generate_hist_peterson_volatile, acquire_peterson_volatile,
+                     release_peterson_volatile)
+DEFINE_LOCKED_WORKER(generate_hist_peterson_fixed, acquire_peterson_fixed,
+                     release_peterson_fixed)
+DEFINE_LOCKED_WORKER(generate_hist_tas, acquire_tas, release_tas)
+DEFINE_LOCKED_WORKER(generate_hist_ttas, acquire_ttas, release_ttas)
+DEFINE_LOCKED_WORKER(generate_hist_ttas_backoff, acquire_ttas_backoff,
+                     release_ttas_backoff)
+DEFINE_LOCKED_WORKER(generate_hist_ticket, acquire_ticket, release_ticket)
+DEFINE_LOCKED_WORKER(generate_hist_mutex, acquire_mutex, release_mutex)
 
 static int select_lock(const char *name) {
-  if (strcmp(name, "no_lock") == 0)
+  if (strcmp(name, "no_lock") == 0) {
+    selected_worker = generate_hist_no_lock;
     return 0;
+  }
   if (strcmp(name, "peterson_plain") == 0) {
-    selected_lock = plain_acquire;
-    selected_unlock = plain_release;
+    selected_worker = generate_hist_peterson_plain;
   } else if (strcmp(name, "peterson_volatile") == 0) {
-    selected_lock = volatile_acquire;
-    selected_unlock = volatile_release;
+    selected_worker = generate_hist_peterson_volatile;
   } else if (strcmp(name, "peterson_fixed") == 0) {
-    selected_lock = fixed_acquire;
-    selected_unlock = fixed_release;
+    selected_worker = generate_hist_peterson_fixed;
   } else if (strcmp(name, "tas") == 0) {
-    selected_lock = tas_acquire;
-    selected_unlock = tas_release;
+    selected_worker = generate_hist_tas;
   } else if (strcmp(name, "ttas") == 0) {
-    selected_lock = ttas_acquire;
-    selected_unlock = ttas_release;
+    selected_worker = generate_hist_ttas;
   } else if (strcmp(name, "ttas_backoff") == 0) {
-    selected_lock = ttas_backoff_acquire;
-    selected_unlock = ttas_backoff_release;
+    selected_worker = generate_hist_ttas_backoff;
   } else if (strcmp(name, "ticket") == 0) {
-    selected_lock = ticket_acquire;
-    selected_unlock = ticket_release;
+    selected_worker = generate_hist_ticket;
   } else if (strcmp(name, "pthread_mutex") == 0) {
-    selected_lock = mutex_acquire;
-    selected_unlock = mutex_release;
+    selected_worker = generate_hist_mutex;
     return pthread_lock_init(&mutex_state);
   } else {
     return -1;
@@ -191,7 +234,7 @@ int main(int argc, char **argv) {
     char *end = NULL;
     N = (int)strtol(argv[1], &end, 10);
     if (argv[1][0] == '\0' || *end != '\0' || N <= 0) {
-      fprintf(stderr, "usage: %s N\n", argv[0]);
+      fprintf(stderr, "usage: %s N [F] [LOCK]\n", argv[0]);
       return EXIT_FAILURE;
     }
   }
@@ -207,7 +250,11 @@ int main(int argc, char **argv) {
 
   const char *lock_name = argc > 3 ? argv[3] : "no_lock";
   if (select_lock(lock_name) != 0) {
-    fprintf(stderr, "unknown lock or could not initialize it: %s\n", lock_name);
+    fprintf(stderr, "LOCK must be no_lock, peterson_plain, peterson_volatile, "
+                    "peterson_fixed, tas, ttas, ttas_backoff, ticket, or "
+                    "pthread_mutex (and mutex initialization must succeed): "
+                    "%s\n",
+            lock_name);
     return EXIT_FAILURE;
   }
   if (strstr(lock_name, "peterson") != NULL && N != 2) {
@@ -244,10 +291,7 @@ int main(int argc, char **argv) {
   for (size_t i = 0; i < (size_t)N; i++) {
     args[i].t = i;
     args[i].n = N;
-    void *(*worker)(void *) = strcmp(lock_name, "no_lock") == 0
-                                  ? generate_hist_no_lock
-                                  : generate_hist_locked;
-    if (pthread_create(&threads[i], NULL, worker, &args[i]) != 0) {
+    if (pthread_create(&threads[i], NULL, selected_worker, &args[i]) != 0) {
       perror("pthread_create");
       return EXIT_FAILURE;
     }
