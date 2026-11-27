@@ -1,0 +1,4 @@
+lock,N,C,duration_s,thread,acquisitions,max_min_ratio,jain_index,total_acquisitions
+ticket,1,1,1,0,39685303,1.000000,1.000000,39685303
+ticket,2,1,1,0,2009188,1.377210,0.975440,3468071
+ticket,2,1,1,1,1458883,1.377210,0.975440,3468071

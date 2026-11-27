@@ -1,0 +1,4 @@
+lock,N,F,run,task_clock_ms,context_switches,cycles,instructions,ipc,cache_misses,perf_status
+peterson,2,0.5,1,,,,,,,ok
+peterson,2,0.5,2,,,,,,,ok
+peterson,2,0.5,3,,,,,,,ok

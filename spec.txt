@@ -1,0 +1,338 @@
+HW1: Locks, Contention and Amdahl's Law
+
+Parallel Processing HW1: Locks, Contention and Amdahl's Law
+
+Parallel Algorithms Prof. Farshad Khunjush
+
+Teaching Assistants: Ali Bagherieh, Melika Ganji
+0. Read this first
+
+When many threads share data, they need a lock. The code inside the lock is the critical section. Only one thread can run it at a time, so it runs serially, even on a 16-core machine.
+
+Amdahl's Law: if a fraction F of the work is serial, no number of threads can give a speedup larger than 1/F.
+
+In this homework you will:
+
+    Run a small benchmark (the code is given).
+    Write four locks yourself and compare them with pthread_mutex_t.
+    Check how close each lock gets to the Amdahl limit.
+    Explain the gap with your own measurements.
+
+How to explain a result (use this every time)
+
+    I saw (a number or a graph) → I think it is because (one cause) → I checked this by (one test or counter)
+
+A graph with no explanation gets almost no credit. An explanation with a test gets full credit.
+Words you will see
+Word 	Meaning
+N 	Number of threads you run
+H 	Number of hardware threads on your machine (nproc)
+Oversubscribed 	More threads than hardware threads (here N = 2H)
+F 	Serial fraction: the share of one iteration spent inside the lock
+Speedup S(N) 	T_serial / T_parallel(N) (bigger is better)
+Contention 	Many threads fighting for the same lock
+Cache line 	The 64-byte block CPUs move between cores. A lock lives on one cache line, and threads "steal" it from each other
+SMT siblings 	Two hardware threads on one physical core (hyper-threads)
+What you hand in (checklist)
+
+    Predictions file (written before Task 4)
+    Source code + Makefile
+    Report with the sections in Part E
+    Raw CSV files and perf logs
+    lscpu output
+
+A. Setup
+
+You need a Linux machine with at least 4 hardware threads (own Ubuntu, a VM, or WSL).
+
+    VM / WSL warning. Hardware counters (cycles, cache-misses) often do not work, and pinning may have no effect. That is not a problem for your grade if you notice it and say so in the report. See "If counters do not work" in Part B.
+
+Tools: make, gcc (-std=c11 -pthread), perf, taskset, lscpu, and python3 with matplotlib.
+
+sudo apt install build-essential linux-tools-generic
+
+Bash
+
+Before you measure:
+
+    Run lscpu and lscpu -e. Save the output.
+    Close the browser and heavy programs.
+    Write down the frequency governor: cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor (if the file does not exist, say so).
+    Run every configuration 3 times and report the median.
+    Use one make sweep command that runs everything and writes CSV files.
+
+Hybrid CPUs (Intel 12th gen and newer). Your CPU may have fast P-cores (with SMT) and slower E-cores. To keep things simple: pin all experiments to P-cores only (taskset -c ...) and let H = number of P-core threads. Write down the CPU model, how many P-cores and E-cores it has, and which CPU numbers you used.
+B. The Benchmark
+
+Every thread runs this loop. The total work is fixed and split between threads (strong scaling).
+
+for (i = 0; i < TOTAL_ITERS / N; i++) {
+    private_work(W);      // parallel part: only thread-local data
+    lock(&L);
+    shared_work(C);       // serial part: updates shared data
+    unlock(&L);
+}
+
+C
+
+F=CW+CSmax⁡(N)=1F+1−FNF=W+C
+C​Smax​(N)=F+N
+1−F​
+1​
+
+(Check: F = 1 gives S = 1, no speedup. That is correct.) For N larger than H, use S_max(H) as the limit.
+The work functions (use this code)
+
+The benchmark pretends to be a log analyzer. Each thread does expensive private work on a record, then adds the result to a shared statistics table.
+
+#include <stdint.h>
+
+#define NBUCKETS 64
+
+typedef struct {
+    uint64_t hist[NBUCKETS];   // shared histogram: 512 bytes = 8 cache lines
+    uint64_t total;            // number of records processed
+    uint64_t max_score;        // largest record score seen
+} shared_t;
+
+// Deterministic random generator (use this instead of rand())
+static inline uint64_t splitmix64(uint64_t *s) {
+    uint64_t z = (*s += 0x9E3779B97F4A7C15ULL);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    return z ^ (z >> 31);
+}
+
+// PARALLEL PART: build record number i (64 bytes) and hash it W times.
+// Touches only local variables, so it needs no lock.
+static uint64_t private_work(uint64_t i, int W) {
+    uint64_t rec[8], seed = i;
+    for (int j = 0; j < 8; j++) rec[j] = splitmix64(&seed);
+    const uint8_t *p = (const uint8_t *)rec;
+    uint64_t h = 1469598103934665603ULL;
+    for (int r = 0; r < W; r++)
+        for (int j = 0; j < 64; j++) { h ^= p[j]; h *= 1099511628211ULL; }
+    return h;                  // the "score" of this record
+}
+
+// SERIAL PART: add the record's score into the shared table.
+// Must run under the lock in the parallel versions.
+static void shared_work(shared_t *S, uint64_t h, int C) {
+    uint64_t x = h;
+    for (int k = 0; k < C; k++) {              // C updates to the shared histogram
+        x = x * 6364136223846793005ULL + 1442695040888963407ULL;
+        S->hist[x >> 58]++;                    // top 6 bits choose one of 64 buckets
+    }
+    S->total++;
+    if (h > S->max_score) S->max_score = h;
+}
+
+C
+
+Rules
+
+    Do not add shared writes to private_work. Do not call rand(), printf or malloc inside either function (rand() has a hidden lock).
+    Do not pad the shared table.
+    "The shared counter" in this homework always means S->total.
+
+The serial reference
+
+shared_t S = {0};
+for (uint64_t i = 0; i < TOTAL_ITERS; i++) {
+    uint64_t h = private_work(i, W);
+    shared_work(&S, h, C);
+}
+
+C
+
+It has three jobs:
+
+    Calibration (below).
+    Speedup baseline: S(N) = T_serial / T_lock(N). Always divide by this serial run, not by the locked program on one thread.
+    Correctness check: in parallel versions, thread t of N handles records i = t, t+N, t+2N, .... Every hist bucket, total and max_score must equal the serial result exactly. Check after every run. A mismatch means a race.
+
+Fixed parameters
+Parameter 	Value
+Critical-section size C 	64
+Serial fractions to test 	F = 0.5 and F = 0.1
+Thread counts 	1, 2, 4, H, 2H (add 8 if it is not already one of these)
+Calibration: choose W
+
+You want the time split on one thread to really match your target F.
+
+    Time shared_work(C) alone. Call it T_C.
+    Time private_work(i, 1) alone (W = 1). Call it a.
+    For a target F: W = T_C × (1 − F) / (F × a), rounded to an integer.
+    Verify: time the two parts again at the exact (W, C) and compute F_measured = t_C / (t_W + t_C). It should be within about 0.05 of the target. If not, adjust W and repeat.
+
+    Cost does not grow perfectly linearly with W. Always measure at the exact W you will run.
+
+Time with clock_gettime(CLOCK_MONOTONIC). Store results in a volatile variable so the compiler cannot delete the loops. Check once (gcc -O2 -S) that the loop is still in the assembly: look for the constant 1099511628211.
+Measurement rules
+
+    Time the parallel region only. Use a pthread_barrier_t so all threads start together, and start the timer after the barrier.
+    The serial run must take at least 2 seconds (choose TOTAL_ITERS).
+    Timeout: if one run takes more than 60 seconds, stop it and write timeout in the CSV. (Some spinlocks get extremely slow when N = 2H. That is a result, not a bug.)
+
+What to print
+
+One CSV line per run:
+
+lock,N,F,run,time_s,ops_min,ops_max,ok
+
+Plain text
+
+(ok = 1 if the correctness check passed.)
+
+Derived numbers (you compute them in a script):
+
+    Speedup S(N) = T_serial / T_lock(N)
+    Karp-Flatt e(N) = (1/S(N) − 1/N) / (1 − 1/N), for 2 ≤ N ≤ H only
+
+    How to read e(N). Flat as N grows → the limit is the real serial work (Amdahl). Growing with N → the lock's own overhead is growing.
+
+perf stat: always record context-switches and task-clock. If your platform supports them, also cycles, instructions (IPC = instructions / cycles) and cache-misses:
+
+perf stat -e task-clock,context-switches,cycles,instructions,cache-misses ./bench ...
+
+Bash
+If counters do not work (VM / WSL)
+
+Use only context-switches, task-clock and wall-clock time. If pinning has no effect, that is a valid finding: show the numbers that prove it. You will not lose points for your platform's limits.
+C. Tasks
+
+After each task write a short analysis (the "I saw / because / checked by" recipe).
+Task 1: Baseline and the race
+
+1a. Calibration table. For F = 0.5 and F = 0.1, show W, C and F_measured.
+
+1b. No lock. Run the benchmark with no lock on N = 2, 4 and H. For this experiment only, declare the shared fields volatile (otherwise the compiler may keep total in a register and the race never reaches memory). Explain in 2-3 sentences why volatile is needed here.
+
+Report expected vs. actual S->total and the sum of the hist buckets. Say how the error changes with N, and try one smaller C (for example C = 16) to see the effect.
+Task 2: Peterson's lock (2 threads)
+
+Implement Peterson's lock as in the lecture slides (occupied[2] and last). Protect S->total and stress-test it (millions of iterations, 10 repetitions).
+Variant 	How
+A. Plain 	ordinary int variables
+B. volatile 	the same, with volatile variables
+C. Fixed 	C11 atomics with memory_order_seq_cst
+
+For each variant report if the final count is always correct. A hang or timeout counts as "incorrect". (With -O2, variant A may hang because the compiler hoists the spin-loop read.) Variant B may fail only rarely, so run enough times.
+
+Explain in your own words:
+
+    What can the compiler do wrong with variant A?
+    What can the CPU do wrong in variant B? (Hint: a store waits in a store buffer while a later load runs first, called StoreLoad reordering. Draw a timeline of two threads showing both entering the critical section.)
+
+Task 3: The lock zoo (N threads)
+
+Implement these with <stdatomic.h> (or __atomic builtins):
+Lock 	Idea
+TAS 	keep doing atomic test-and-set until it succeeds
+TTAS 	spin on a plain read; only try the atomic when the lock looks free
+TTAS + backoff 	like TTAS, but after a failed try, spin-wait a delay that doubles each time (start at 16 spins, maximum 1024)
+Ticket 	next_ticket and now_serving: take a ticket with fetch_add, wait until now_serving equals it, unlock by adding 1
+pthread_mutex_t 	the reference
+
+    Hint: atomic_flag cannot be read. For TTAS and TTAS + backoff use an atomic_int (0 = free, 1 = taken).
+
+Example (TAS lock):
+
+typedef struct { atomic_flag f; } tas_t;   // initialise with ATOMIC_FLAG_INIT
+
+static inline void tas_lock(tas_t *l) {
+    while (atomic_flag_test_and_set_explicit(&l->f, memory_order_acquire))
+        SPIN_HINT();
+}
+static inline void tas_unlock(tas_t *l) {
+    atomic_flag_clear_explicit(&l->f, memory_order_release);
+}
+
+C
+
+Memory orders. Use acquire to take the lock and release to free it. In 2-3 sentences, explain why this is enough (no seq_cst needed). Spin-read loops may use relaxed.
+
+The spin hint. Use this macro inside every spin loop:
+
+#ifdef USE_PAUSE
+  #include <immintrin.h>
+  #define SPIN_HINT() _mm_pause()
+#else
+  #define SPIN_HINT() ((void)0)
+#endif
+
+C
+
+(_mm_pause() tells the CPU "I am only waiting". On ARM use __asm__ volatile("yield").) Run everything with -DUSE_PAUSE. Then run TTAS at F = 0.1 for N = H and 2H without it and report what changes.
+
+3a. Uncontended cost. Run each lock on 1 thread at F = 0.1 and compare with T_serial. How much does one lock/unlock cost?
+
+3b. Fairness (separate test). N threads loop lock; shared_work(C); unlock; for 1 second with W = 0. Count how many times each thread got the lock. Run N = H and 2H for every lock. Report:
+
+    max/min ratio of the counts
+    Jain's index J = (Σ x_i)² / (N × Σ x_i²) (x_i = count of thread i). J = 1 means perfectly fair.
+
+Task 4: Amdahl sweep
+
+Write your predictions first (see Part E) and submit them. Then run all five locks for F = 0.5 and F = 0.1 on every thread count. For each F produce:
+
+    a speedup plot with the Amdahl curve on the same graph
+    a table at N = H with S, e(N), context switches, and task-clock
+
+Then answer:
+
+    Which lock is best for each F? Is there one winner?
+    Where does each lock fall below the Amdahl bound, and why?
+    What happens at N = 2H? Compare spinlocks with pthread_mutex_t (use context switches and task-clock). Think: what if the thread holding the lock is taken off the CPU?
+
+Task 5: Cache effects (two small microbenchmarks)
+
+5a. Lock hand-off cost. Use 2 threads, W = 0, a very short critical section, and one of your locks. Run lock → increment → unlock in a loop for about 1 second. Report nanoseconds per hand-off (time / total acquisitions) for these placements (use taskset -c):
+Placement 	Cache line travels through
+SMT siblings (same core) 	L1 / L2
+Different cores, same socket 	L3
+Different sockets / NUMA nodes 	slowest path (only if you have them; otherwise say so)
+Unpinned 	whatever the OS picks
+
+Use lscpu -e to find which CPU numbers are siblings. Explain the differences using the table. If pinning is ignored on your platform, show the numbers that prove it.
+
+5b. False sharing. No lock, no private_work. Each of N threads does counter[tid]++ in a tight loop (use volatile or an atomic relaxed increment). Run it with counters packed (uint64_t counter[N]) and padded to the cache line size (getconf LEVEL1_DCACHE_LINESIZE) for N = 2, 4 and H. Report time (and cache-misses if you have them).
+
+Question: why is the padded version faster? Which part of your main benchmark is similar, and why is false sharing not the main problem there?
+D. Compiler flags
+
+Use a few flags and be able to justify each one (for example -O2, -pthread, -march=native). Some flags can break a spin loop or remove your work loop entirely. Never use -ffast-math.
+E. Report
+
+Submit one ZIP file on Quera by DEADLINE.
+
+File name: PP-F26-YOURFULLNAME-YOURSTUDENTNUMBER-HW1
+
+1. Predictions (write before Task 4). One short paragraph per lock: what do you expect for speedup, e(N) and fairness as N grows, and why? Submit on Quera (or commit in git) before running Task 4, and do not edit it afterwards. In your analysis, say where you were wrong.
+
+2. How to run. The commands, what your Makefile targets do (make, make sweep, make plots), and a short note on your flags, perf events and taskset masks.
+
+3. Results. Tables and graphs for Tasks 1-5 (made by a script), with answers to the questions in each task.
+
+4. Hypothesis table. One row for each important explanation you give:
+Result I saw 	My explanation 	Test that would confirm or refute it 	What I measured
+
+5. Annotated assembly. Short snippets with your own comments: the private_work inner loop, and your TAS or ticket fast path. Say what each shows.
+
+6. Hardware. Core count and types, SMT, cache sizes, bare metal or VM. Connect the hardware to one or two specific results; do not just list specs. Include lscpu output.
+
+7. Raw data. CSV files and raw perf stat logs.
+F. Notes
+
+    You may use AI as a tool, but you must be the engineer. Your measurements and explanations must be your own.
+    "The graph goes up" is not an explanation. "A counter, a cache level or a scheduling effect, and the test that shows it" is.
+    Oral check: the TAs will ask your own code and plots (for example "why does your e(N) rise here?"). Be ready to explain every line you submit.
+    Commit to git regularly. Your history should show how your work developed.
+    Late submissions lose points. The experiments take hours, so start early.
+    If something cannot be done on your platform, say so clearly and use the fallback.
+
+Tips:
+
+    Test correctness with a small TOTAL_ITERS and with 2 threads before using more.
+    Start long sweeps early and write while they run.
+    If something is slow or strange, run top: spinning threads show 100% CPU, sleeping threads do not.

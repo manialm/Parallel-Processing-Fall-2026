@@ -1,0 +1,4 @@
+lock,N,C,duration_s,thread,acquisitions,max_min_ratio,jain_index,total_acquisitions
+pthread_mutex,1,1,1,0,18729230,1.000000,1.000000,18729230
+pthread_mutex,2,1,1,0,16099068,1.053804,0.999314,31376174
+pthread_mutex,2,1,1,1,15277106,1.053804,0.999314,31376174

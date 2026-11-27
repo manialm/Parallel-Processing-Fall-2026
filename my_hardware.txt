@@ -1,0 +1,1 @@
+For my hardware H = 16 (logical cores)

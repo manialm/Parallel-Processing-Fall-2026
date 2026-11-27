@@ -1,0 +1,4 @@
+lock,N,C,duration_s,thread,acquisitions,max_min_ratio,jain_index,total_acquisitions
+ttas_backoff,1,1,1,0,36408670,1.000000,1.000000,36408670
+ttas_backoff,2,1,1,0,23429429,1.000221,1.000000,46864043
+ttas_backoff,2,1,1,1,23434614,1.000221,1.000000,46864043

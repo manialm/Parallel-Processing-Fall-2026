@@ -1,0 +1,4 @@
+lock,N,C,duration_s,thread,acquisitions,max_min_ratio,jain_index,total_acquisitions
+ttas,1,1,1,0,47726710,1.000000,1.000000,47726710
+ttas,2,1,1,0,23442195,1.225840,0.989810,42565575
+ttas,2,1,1,1,19123380,1.225840,0.989810,42565575

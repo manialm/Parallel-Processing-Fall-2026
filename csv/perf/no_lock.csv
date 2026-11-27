@@ -1,0 +1,10 @@
+lock,N,F,run,task_clock_ms,context_switches,cycles,instructions,ipc,cache_misses,perf_status
+no_lock,2,0.5,1,,,,,,,ok
+no_lock,2,0.5,2,,,,,,,ok
+no_lock,2,0.5,3,,,,,,,ok
+no_lock,16,0.5,1,,,,,,,ok
+no_lock,16,0.5,2,,,,,,,ok
+no_lock,16,0.5,3,,,,,,,ok
+no_lock,2,0.5,1,738.28,0.0,2204084401.0,231505745.0,0.105,16542446.0,ok
+no_lock,2,0.5,2,4491.78,0.0,20071347614.0,23910307306.0,1.191,329649236.0,ok
+no_lock,2,0.5,3,4477.51,0.0,20211901253.0,23910307390.0,1.183,336303938.0,ok
