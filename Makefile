@@ -20,6 +20,7 @@ PDF     := $(BUILD)/main.pdf
 .PHONY: all run measure fairness_test uncontended_cost pdf clean record-serial check-runs sweep
 
 all: $(TARGET) $(PDF)
+.PHONY: plots
 
 $(TARGET): $(OBJS) | $(BUILD)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
@@ -80,6 +81,11 @@ $(BUILD)/fairness_test: fairness_test.c log.c tas.c ttas.c ttas_backoff.c ticket
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 pdf: $(PDF)
+
+PLOT_H ?= 16
+
+plots:
+	python3 plot_sweep.py --h $(PLOT_H)
 
 clean:
 	rm -rf $(BUILD)

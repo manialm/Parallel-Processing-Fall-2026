@@ -23,6 +23,7 @@ make run N=16 F=0.5 LOCK=tas
 | `fairness_test` | Build and run a fairness benchmark for TAS, TTAS, TTAS with backoff, ticket, and POSIX mutex locks at `H` and `2H` threads. Each lock runs for `FAIRNESS_SECONDS` seconds with critical-section work size `FAIRNESS_C`. |
 | `uncontended_cost` | Run TAS, TTAS, TTAS with backoff, ticket, and POSIX mutex at `N=1`, `F=0.1`; write per-run and median lock/unlock overhead estimates to a CSV. |
 | `pdf` | Compile `main.typ` to `build/main.pdf` using Typst. |
+| `plots` | Read saved Task 4 timing/perf CSVs, generate speedup plots under `plots/`, and print derived summaries. Set `PLOT_H` when the sweep's hardware-thread count differs from 16. |
 | `clean` | Remove the entire `build/` directory. |
 
 ### Important variables
@@ -90,6 +91,7 @@ Compile or clean generated output:
 
 ```sh
 make pdf
+make plots
 make clean
 ```
 

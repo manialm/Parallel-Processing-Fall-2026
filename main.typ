@@ -366,3 +366,64 @@
 #answer[
   When Thread A unlocks with `memory_order_release`, all of Thread A's writes inside the critical section (such as updates to `S->hist, S->total, and S->max_score`) become visible before the lock state is released. When Thread B later acquires that same lock with `memory_order_acquire`, it synchronizes with Thread A's release and sees all of those prior writes—which is all you need to protect the shared data inside a single lock's critical section without paying for full global seq_cst ordering across all threads and variables.
 ]
+
+  #item("Task", "4", title: "Amdahl sweep predictions")[
+    Predictions recorded before comparing the Task 4 sweep results. Here $H = 16$; these are hypotheses, not conclusions.
+  ]
+
+  #answer[
+    *TAS:* I expect speedup to increase from $N=1$ to $N=2$, then deteriorate as contention rises, with a steep increase in Karp-Flatt $e(N)$ by $N=H$. Repeated atomic exchanges should cause cache-line traffic and poor fairness. At $2H$, I expect it to lose badly to `pthread_mutex_t` because spinning threads consume CPU that could run the lock holder.
+
+    *TTAS:* I predict TTAS will be the fastest lock for both $F=0.5$ and $F=0.1$ through $H$, because waiting readers avoid repeated writes to the lock line. I expect $e(N)$ to rise gradually rather than sharply and fairness to be moderate. I also expect the advantage to shrink at $2H$, but not to disappear.
+
+    *TTAS with backoff:* I expect backoff to beat plain TTAS at high contention, especially at $H$ and $2H$, by spacing out retries. I predict lower $e(N)$ than TTAS at those counts, with a modest fairness improvement, though the delay may cost throughput at low $N$.
+
+    *Ticket lock:* FIFO service should make this the fairest lock. I expect its queue counter and ordered handoff to make it slower than TTAS at high $N$, with rising $e(N)$ from serialized cache-line handoffs. I predict it will remain correct and reasonably stable at $2H$, but not lead in speedup.
+
+    *`pthread_mutex_t`:* I expect a mutex to be slightly slower than the best spinlock up to $H$, but to handle oversubscription best by blocking waiters and allowing the owner to run. Therefore, I predict its relative speedup will improve at $2H$, with high context switches and task-clock reflecting scheduler activity. I expect fairness to be better than TAS and TTAS, but below ticket lock.
+  ]
+
+  #item("Task", "4", title: "Amdahl sweep results")[
+    The plots use the median of the saved three runs for each lock, fraction, and thread count. The dashed curve is $S_{max}(N) = 1 / (F + (1-F)/min(N,H))$, with $H=16$. The `ticket` CSV has no $N=32$ runs, so that point is omitted rather than estimated.
+  ]
+
+  #answer[
+    #figure(
+      image("plots/speedup_F_0.5.png", width: 100%),
+      caption: [Measured speedup and Amdahl bound for $F=0.5$.],
+    )
+
+    #figure(
+      image("plots/speedup_F_0.1.png", width: 100%),
+      caption: [Measured speedup and Amdahl bound for $F=0.1$.],
+    )
+
+    Median measurements at $N=H=16$:
+
+    #set text(size: 8pt)
+    #table(
+      columns: (auto, auto, auto, auto, auto, auto),
+      inset: 4pt,
+      align: center,
+      stroke: 0.4pt + luma(180),
+      [*F*], [*Lock*], [*S*], [*e(N)*], [*Context switches*], [*Task-clock (ms)*],
+      [0.5], [TAS], [0.5329], [1.9348], [0], [29649.62],
+      [0.5], [TTAS], [0.6286], [1.6301], [0], [26014.53],
+      [0.5], [TTAS + backoff], [0.7127], [1.4300], [4229], [24248.76],
+      [0.5], [Ticket], [0.3613], [2.8855], [11728], [54136.42],
+      [0.5], [`pthread_mutex_t`], [0.5018], [2.0592], [53418], [7315.84],
+      [0.1], [TAS], [2.0275], [0.4594], [0], [41278.91],
+      [0.1], [TTAS], [1.7111], [0.5567], [0], [50468.89],
+      [0.1], [TTAS + backoff], [3.0178], [0.2868], [4525], [29622.04],
+      [0.1], [Ticket], [1.6263], [0.5892], [11656], [56058.50],
+      [0.1], [`pthread_mutex_t`], [1.1410], [0.8682], [23159], [16596.10],
+    )
+
+    *Best lock.* TTAS with backoff leads at $H=16$ for both fractions: it reaches $S=0.7127$ for $F=0.5$ and $S=3.0178$ for $F=0.1$. At $2H=32$, `pthread_mutex_t` is fastest for $F=0.5$ ($S=0.5052$), while TTAS with backoff leads for $F=0.1$ ($S=1.9046$); there is no single winner. Ticket-lock $N=32$ timing and perf data are missing, so it cannot be included in the $2H$ ranking.
+
+    *Amdahl bound.* For $F=0.5$, every measured lock falls below its per-thread-count bound by $N=2$. For $F=0.1$, TAS, TTAS, and the mutex fall below at $N=2$; backoff and ticket are still at or above the nominal bound through $N=4$, then fall below by $N=8$. That small early overshoot is consistent with the calibrated fraction differing slightly from the nominal target and normal timing variation; the curve uses target $F$. The bound assumes serial work is the only serial cost; it omits lock/unlock instructions, cache-line migration, spinning, scheduling, and measurement overhead. These costs grow with contention, explaining the gap at larger $N$. At $N=H$, the ideal caps are $1.882$ for $F=0.5$ and $6.400$ for $F=0.1$, above all measured results.
+
+    *Oversubscription.* At $N=2H=32$ and $F=0.5$, the mutex reaches speedup $0.5052$ with 280,608 context switches and 11,078 ms task-clock; backoff reaches $0.4759$ with 13,565 switches and 40,067 ms. At $F=0.1$, backoff leads with speedup $1.9046$ and 47,496 ms task-clock, versus the mutex at $1.5843$ and 20,411 ms. TAS and TTAS show zero recorded context switches, but use 65,544/82,652 ms at $F=0.5$ and 76,857/96,593 ms at $F=0.1$. The mutex blocks many waiters, creating scheduler activity while freeing CPU time for the lock owner; spinning consumes CPU and can leave the owner off-CPU. The perf counts are reported as recorded, so zero context switches should not be read as low CPU cost. Ticket-lock $N=32$ data are unavailable, and the sweep was not rerun.
+
+    My prediction that TTAS would lead through $H$ was wrong: backoff won at $H$ for both $F$ values. I also predicted the mutex would win at $2H$ generally; it did for $F=0.5$, but not for $F=0.1$. The prediction that ticket-lock performance would remain stable at $2H$ cannot be checked because those runs are absent. These results fit the idea that backoff reduces retry pressure, while whether blocking wins depends on how much work is outside the critical section.
+  ]
