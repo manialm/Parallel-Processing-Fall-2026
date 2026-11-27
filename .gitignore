@@ -2,3 +2,4 @@ build/
 *.d
 *.pdf
 compile_commands.json
+__pycache__/

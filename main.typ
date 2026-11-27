@@ -77,20 +77,45 @@
 
 #let peterson_results(path) = {
   let rows = csv(path).slice(1)
-  let cells = rows.map(row => (
-    row.at(2),
-    row.at(3),
-    row.at(4),
-    row.at(6),
-    row.at(7),
-    if row.at(11) == "correct" { "Yes" } else if row.at(11) == "timeout" { "Timeout" } else { "No" },
-  )).flatten()
+  let cells = rows
+    .map(row => (
+      row.at(2),
+      row.at(3),
+      row.at(4),
+      row.at(6),
+      row.at(7),
+      if row.at(11) == "correct" { "Yes" } else if row.at(11) == "timeout" { "Timeout" } else { "No" },
+    ))
+    .flatten()
   table(
     columns: 6,
     inset: 5pt,
     align: center,
     stroke: 0.4pt + luma(180),
     [*F*], [*Run*], [*Time (s)*], [*Speedup*], [*Karp-Flatt e*], [*Correct?*],
+    ..cells,
+  )
+}
+
+#let lock_results(path) = {
+  let rows = csv(path).slice(1).filter(row => row.at(1) == "16" or row.at(1) == "32")
+  let cells = rows
+    .map(row => (
+      row.at(2),
+      row.at(1),
+      row.at(3),
+      row.at(4),
+      row.at(6),
+      row.at(7),
+      if row.at(11) == "correct" { "Yes" } else if row.at(11) == "timeout" { "Timeout" } else { "No" },
+    ))
+    .flatten()
+  table(
+    columns: 7,
+    inset: 4pt,
+    align: center,
+    stroke: 0.4pt + luma(180),
+    [*F*], [*N*], [*Run*], [*Time (s)*], [*Speedup*], [*Karp-Flatt e*], [*Correct?*],
     ..cells,
   )
 }
@@ -308,9 +333,34 @@
   2. This happens rarely (because this variant performs better than plain int), but if the setting of `occupied[me]` is stored in the store buffer of each thread and not yet commited to memory, then both threads will read a stale value for `occupied` assuming it is unoccupied and thus entering the critical section at the same time.
 ]
 
-#item("Task", "3")[
+#item("Task", "3 Tables", title: "The Lock Zoo")[
+  Implementing five locks and comparing them with `pthread_mutex_t`
+]
 
-Memory orders. Use acquire to take the lock and release to free it. In 2-3 sentences, explain why this is enough (no seq_cst needed). Spin-read loops may use relaxed.
+#answer[
+  The lock-zoo sweep ran TAS, TTAS, TTAS with backoff, ticket, and pthread mutex with $N = 16$ and $N = 32$, at both target serial fractions. The tables summarize the three runs already stored in the corresponding CSV files.
+
+  *TAS*
+  #lock_results("csv/tas.csv")
+
+  *TTAS*
+  #lock_results("csv/ttas.csv")
+
+  *TTAS with backoff*
+  #lock_results("csv/ttas_backoff.csv")
+
+  *Ticket*
+  #lock_results("csv/ticket.csv")
+
+  *pthread mutex*
+  #lock_results("csv/pthread_mutex.csv")
+]
+
+#item(
+  "Task",
+  "3",
+  title: "Memory orders",
+)[Use acquire to take the lock and release to free it. In 2-3 sentences, explain why this is enough (no seq_cst needed). Spin-read loops may use relaxed.
 ]
 
 #answer[

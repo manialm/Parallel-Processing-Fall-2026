@@ -17,7 +17,7 @@ OBJS    := $(SRCS:%.c=$(BUILD)/%.o)
 DEPS    := $(OBJS:.o=.d)
 PDF     := $(BUILD)/main.pdf
 
-.PHONY: all run measure fairness_test pdf clean record-serial check-runs sweep
+.PHONY: all run measure fairness_test uncontended_cost pdf clean record-serial check-runs sweep
 
 all: $(TARGET) $(PDF)
 
@@ -68,6 +68,13 @@ FAIRNESS_SECONDS ?= 1
 fairness_test: $(BUILD)/fairness_test
 	python3 fairness_sweep.py --binary ./$(BUILD)/fairness_test --h $(H) \
 		--c $(FAIRNESS_C) --seconds $(FAIRNESS_SECONDS)
+
+UNCONTENDED_RUNS ?= 3
+UNCONTENDED_CSV ?= csv/uncontended_cost.csv
+
+uncontended_cost: $(TARGET)
+	python3 uncontended_cost.py --binary ./$(TARGET) --runs $(UNCONTENDED_RUNS) \
+		--output $(UNCONTENDED_CSV)
 
 $(BUILD)/fairness_test: fairness_test.c log.c tas.c ttas.c ttas_backoff.c ticket.c pthread_lock.c | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)

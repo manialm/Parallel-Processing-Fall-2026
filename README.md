@@ -19,8 +19,9 @@ make run N=16 F=0.5 LOCK=tas
 | `run` | Run the benchmark. Uses `N`, `F`, and `LOCK`. |
 | `record-serial` | Run the serial reference three times for `F=0.5` and `F=0.1`, then write median timing and reference output to `serial_outputs.json`. |
 | `check-runs` | Run three correctness and performance samples for one lock configuration, append normal results to `csv/<lock>.csv`, and append `perf` data to `csv/perf/<lock>.csv`. |
-| `measure` | Build and run `measure.c`, which benchmarks an individual lock or operation. |
-| `fairness_test` | Build and run the fairness benchmark for TAS, TTAS, TTAS with backoff, ticket, and POSIX mutex locks at `H` and `2H` threads. |
+| `measure` | Build and run `measure.c`, which calibrates shared and private work costs and reports parameters for the benchmark fractions. |
+| `fairness_test` | Build and run a fairness benchmark for TAS, TTAS, TTAS with backoff, ticket, and POSIX mutex locks at `H` and `2H` threads. Each lock runs for `FAIRNESS_SECONDS` seconds with critical-section work size `FAIRNESS_C`. |
+| `uncontended_cost` | Run TAS, TTAS, TTAS with backoff, ticket, and POSIX mutex at `N=1`, `F=0.1`; write per-run and median lock/unlock overhead estimates to a CSV. |
 | `pdf` | Compile `main.typ` to `build/main.pdf` using Typst. |
 | `clean` | Remove the entire `build/` directory. |
 
@@ -34,6 +35,8 @@ make run N=16 F=0.5 LOCK=tas
 | `H` | CPU affinity count | `fairness_test`; base thread count |
 | `FAIRNESS_C` | `64` | `fairness_test`; fairness test parameter |
 | `FAIRNESS_SECONDS` | `1` | `fairness_test`; duration of each fairness run |
+| `UNCONTENDED_RUNS` | `3` | `uncontended_cost`; repetitions per lock |
+| `UNCONTENDED_CSV` | `csv/uncontended_cost.csv` | `uncontended_cost`; output CSV path |
 | `USE_PAUSE` | `1` | Adds `-DUSE_PAUSE` to `CFLAGS` when enabled |
 | `CC`, `CFLAGS`, `LDLIBS`, `TYPST` | Standard defaults | Customize compilation or Typst invocation |
 
@@ -64,7 +67,7 @@ Run a two-thread Peterson implementation with the 10% fraction:
 make run N=2 F=0.1 LOCK=peterson_fixed
 ```
 
-Run TTAS with 32 threads and performance monitoring enabled through the Makefile defaults:
+Run TTAS with 32 threads:
 
 ```sh
 make run N=32 F=0.5 LOCK=ttas
@@ -89,6 +92,47 @@ Compile or clean generated output:
 make pdf
 make clean
 ```
+
+## Fairness testing
+
+`make fairness_test` runs five lock implementations automatically:
+
+```text
+tas ttas ttas_backoff ticket pthread_mutex
+```
+
+For each implementation, it runs once with `H` threads and once with `2H` threads. `H` defaults to `nproc`, `FAIRNESS_C` defaults to `64`, and `FAIRNESS_SECONDS` defaults to `1`.
+
+```sh
+make fairness_test
+make fairness_test H=8 FAIRNESS_C=64 FAIRNESS_SECONDS=2
+```
+
+The target passes the lock name, thread count, critical-section work size, and duration directly to `build/fairness_test`:
+
+```sh
+./build/fairness_test ticket 16 64 1
+```
+
+Direct invocation validates the same arguments:
+
+- Lock: `tas`, `ttas`, `ttas_backoff`, `ticket`, or `pthread_mutex`
+- `N`: positive thread count
+- `C`: positive critical-section work size
+- Duration: positive run duration in seconds
+
+Each run reports per-thread acquisition counts, `max_min_ratio`, Jain's fairness index (`jain`), and the total shared-work operations. Higher Jain values indicate more even access; `1.0` is perfectly even.
+
+## Uncontended lock cost
+
+Run the five Task 3 locks with one thread at `F=0.1`:
+
+```sh
+make uncontended_cost
+make uncontended_cost UNCONTENDED_RUNS=5 UNCONTENDED_CSV=csv/uncontended_custom.csv
+```
+
+The target reuses `build/hw1`; no separate C benchmark is needed. Each invocation reports both the one-thread locked time and its serial reference time. The estimated cost per lock/unlock is `(T_lock - T_serial) / total_iterations`, and `speedup` is `T_serial / T_lock`. The CSV contains each run, its correctness status, and that lock's median overhead estimate across successful measurements. Small or negative estimates can occur from timing noise, so interpret them as approximate uncontended costs.
 
 ## Checking runs with `check_runs.py`
 
