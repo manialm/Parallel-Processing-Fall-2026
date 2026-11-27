@@ -17,7 +17,7 @@ OBJS    := $(SRCS:%.c=$(BUILD)/%.o)
 DEPS    := $(OBJS:.o=.d)
 PDF     := $(BUILD)/main.pdf
 
-.PHONY: all run measure fairness_test pdf clean record-serial check-runs
+.PHONY: all run measure fairness_test pdf clean record-serial check-runs sweep
 
 all: $(TARGET) $(PDF)
 
@@ -46,6 +46,15 @@ record-serial:
 check-runs:
 	python3 check_runs.py --lock $(LOCK) --N $(N) --F $(F) --runs 3
 
+sweep:
+	set -e; for lock in tas ttas ttas_backoff ticket pthread_mutex; do \
+		for n in 1 2 4 8 16 32; do \
+			for f in 0.5 0.1; do \
+				python3 check_runs.py --lock $$lock --N $$n --F $$f --runs 3 --H 16; \
+			done; \
+		done; \
+	done
+
 measure: $(BUILD)/measure
 	./$(BUILD)/measure
 
@@ -57,12 +66,8 @@ FAIRNESS_C ?= 64
 FAIRNESS_SECONDS ?= 1
 
 fairness_test: $(BUILD)/fairness_test
-	@set -e; \
-	for lock in tas ttas ttas_backoff ticket pthread_mutex; do \
-	  for n in $(H) $$((2 * $(H))); do \
-	    ./$(BUILD)/fairness_test $$lock $$n $(FAIRNESS_C) $(FAIRNESS_SECONDS); \
-	  done; \
-	done
+	python3 fairness_sweep.py --binary ./$(BUILD)/fairness_test --h $(H) \
+		--c $(FAIRNESS_C) --seconds $(FAIRNESS_SECONDS)
 
 $(BUILD)/fairness_test: fairness_test.c log.c tas.c ttas.c ttas_backoff.c ticket.c pthread_lock.c | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
