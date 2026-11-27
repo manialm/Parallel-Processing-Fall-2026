@@ -11,3 +11,5 @@
 Asked it to write an example so I could read, understand and adapt to our own code.
 
 - Generate measure.c to measure T_C and a (I realized I was measuring T_C for all iterations instead of for one iteration)
+
+- Okay I ended up using copilot a bunch to tell it to add N as argv and write hist to csv etc lol

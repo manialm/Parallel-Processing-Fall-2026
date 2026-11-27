@@ -27,8 +27,10 @@ $(PDF): main.typ | $(BUILD)
 $(BUILD):
 	mkdir -p $@
 
+N ?= 16
+
 run: $(TARGET)
-	./$(TARGET)
+	./$(TARGET) $(N)
 
 measure: $(BUILD)/measure
 	./$(BUILD)/measure

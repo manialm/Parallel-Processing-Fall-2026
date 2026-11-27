@@ -1,6 +1,7 @@
 #include "log.h"
 #include <bits/time.h>
 #include <pthread.h>
+#include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,9 +9,6 @@
 
 const int C = 64;
 const int W = 1;
-
-// number of threads
-const int N = 16;
 
 shared_t S;
 
@@ -27,13 +25,14 @@ static long diff_ns(struct timespec start, struct timespec end) {
 
 typedef struct {
   size_t t;
+  int n;
 } generate_hist_arg_t;
 
 void *generate_hist_parallel(void *arguments) {
   generate_hist_arg_t *args = (generate_hist_arg_t *)arguments;
   size_t t = args->t;
 
-  for (uint64_t i = t; i < TOTAL_ITERS; i += N) {
+  for (uint64_t i = t; i < TOTAL_ITERS; i += args->n) {
 
     uint64_t h = private_work(i, W);
 
@@ -50,12 +49,24 @@ void generate_hist_serial() {
   }
 }
 
-int main() {
+int main(int argc, char **argv) {
+  int N = 16;
+
+  if (argc > 1) {
+    char *end = NULL;
+    N = (int)strtol(argv[1], &end, 10);
+    if (argv[1][0] == '\0' || *end != '\0' || N <= 0) {
+      fprintf(stderr, "usage: %s N\n", argv[0]);
+      return EXIT_FAILURE;
+    }
+  }
+
   pthread_t threads[N];
   generate_hist_arg_t args[N];
 
-  for (size_t i = 0; i < N; i++) {
+  for (size_t i = 0; i < (size_t)N; i++) {
     args[i].t = i;
+    args[i].n = N;
     if (pthread_create(&threads[i], NULL, generate_hist_parallel, &args[i]) !=
         0) {
       perror("pthread_create");
@@ -74,9 +85,9 @@ int main() {
 
   printf("parallel histogram:\n");
   for (int i = 0; i < NBUCKETS; i++) {
-    printf("hist[%d] = %lu\n", i, S.hist[i]);
+    printf("hist[%d] = %" PRIu64 "\n", i, S.hist[i]);
   }
-  printf("total = %lu\n", S.total);
+  printf("total = %" PRIu64 "\n", S.total);
 
   long total_ns_elapsed = diff_ns(total_start, total_end);
   printf("Total time (parallel): %ld ns (%.3f ms)\n", total_ns_elapsed,
@@ -85,7 +96,11 @@ int main() {
   clock_gettime(CLOCK_MONOTONIC, &total_start);
 
   // reset shared S
-  S = (shared_t){0};
+  for (int i = 0; i < NBUCKETS; i++) {
+    S.hist[i] = 0;
+  }
+  S.total = 0;
+  S.max_score = 0;
 
   generate_hist_serial();
 
@@ -93,9 +108,9 @@ int main() {
 
   printf("serial histogram:\n");
   for (int i = 0; i < NBUCKETS; i++) {
-    printf("hist[%d] = %lu\n", i, S.hist[i]);
+    printf("hist[%d] = %" PRIu64 "\n", i, S.hist[i]);
   }
-  printf("total = %lu\n", S.total);
+  printf("total = %" PRIu64 "\n", S.total);
 
   total_ns_elapsed = diff_ns(total_start, total_end);
   printf("Total time: %ld ns (%.3f ms)\n", total_ns_elapsed,
