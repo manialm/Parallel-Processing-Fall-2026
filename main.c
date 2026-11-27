@@ -7,7 +7,7 @@
 #include <time.h>
 
 const int C = 64;
-const int W = 128;
+const int W = 1;
 
 // number of threads
 const int N = 16;
@@ -26,16 +26,17 @@ static long diff_ns(struct timespec start, struct timespec end) {
 void time_private_work() {
   struct timespec private_start, private_end;
   const int N = 1000000;
-  long ns = 0;
+
+  clock_gettime(CLOCK_MONOTONIC, &private_start);
   for (int i = 0; i < N; i++) {
-    clock_gettime(CLOCK_MONOTONIC, &private_start);
     volatile uint64_t h = private_work(i, 1);
-    clock_gettime(CLOCK_MONOTONIC, &private_end);
-    ns += diff_ns(private_start, private_end);
   }
 
+  clock_gettime(CLOCK_MONOTONIC, &private_end);
+  long ns = diff_ns(private_start, private_end);
+
   double a = (double)(ns) / N;
-  printf("a: private_work(1) = %lf\n", a);
+  printf("a: private_work(1) = %lfns\n", a);
 }
 
 typedef struct {
@@ -71,6 +72,7 @@ void generate_hist_serial() {
 }
 
 int main() {
+  time_private_work();
   pthread_t threads[N];
   generate_hist_arg_t args[N];
 

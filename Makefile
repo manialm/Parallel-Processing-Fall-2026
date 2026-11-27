@@ -6,12 +6,12 @@ TYPST   ?= typst
 
 BUILD   := build
 TARGET  := $(BUILD)/hw1
-SRCS    := $(wildcard *.c)
+SRCS    := main.c log.c
 OBJS    := $(SRCS:%.c=$(BUILD)/%.o)
 DEPS    := $(OBJS:.o=.d)
 PDF     := $(BUILD)/main.pdf
 
-.PHONY: all run pdf clean
+.PHONY: all run measure pdf clean
 
 all: $(TARGET) $(PDF)
 
@@ -29,6 +29,12 @@ $(BUILD):
 
 run: $(TARGET)
 	./$(TARGET)
+
+measure: $(BUILD)/measure
+	./$(BUILD)/measure
+
+$(BUILD)/measure: measure.c log.c | $(BUILD)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ measure.c log.c $(LDLIBS) -lm
 
 pdf: $(PDF)
 
