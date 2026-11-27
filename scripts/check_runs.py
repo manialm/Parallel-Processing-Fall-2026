@@ -8,7 +8,7 @@ import statistics
 import subprocess
 from pathlib import Path
 
-SERIAL_FILE = Path("serial_outputs.json")
+SERIAL_FILE = Path(__file__).resolve().parent / "serial_outputs.json"
 CSV_FIELDS = [
     "lock", "N", "F", "run", "time_s", "serial_time_s",
     "speedup", "karp_flatt_e", "ops_min", "ops_max", "ok", "status",

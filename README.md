@@ -11,13 +11,18 @@ make run N=16 F=0.5 LOCK=tas
 
 `make` builds the benchmark and PDF. `make run` builds the benchmark if needed and runs it with the specified thread count, fraction, and lock implementation.
 
+## Repository layout
+
+- `scripts/` contains the Python helpers for checking runs, fairness, uncontended cost, and plots. Run them from the project root (or use their Makefile targets) so their `csv/` and `build/` paths resolve correctly.
+- `txt/` contains the assignment specification, hardware captures, and project notes in plain-text form.
+
 ## Make targets
 
 | Target | Description |
 | --- | --- |
 | `all` | Build the benchmark (`build/hw1`) and PDF (`build/main.pdf`). This is the default target. |
 | `run` | Run the benchmark. Uses `N`, `F`, and `LOCK`. |
-| `record-serial` | Run the serial reference three times for `F=0.5` and `F=0.1`, then write median timing and reference output to `serial_outputs.json`. |
+| `record-serial` | Run the serial reference three times for `F=0.5` and `F=0.1`, then write median timing and reference output to `scripts/serial_outputs.json`. |
 | `check-runs` | Run three correctness and performance samples for one lock configuration, append normal results to `csv/<lock>.csv`, and append `perf` data to `csv/perf/<lock>.csv`. |
 | `measure` | Build and run `measure.c`, which calibrates shared and private work costs and reports parameters for the benchmark fractions. |
 | `fairness_test` | Build and run a fairness benchmark for TAS, TTAS, TTAS with backoff, ticket, and POSIX mutex locks at `H` and `2H` threads. Each lock runs for `FAIRNESS_SECONDS` seconds with critical-section work size `FAIRNESS_C`. |
@@ -138,7 +143,7 @@ The target reuses `build/hw1`; no separate C benchmark is needed. Each invocatio
 
 ## Checking runs with `check_runs.py`
 
-`check_runs.py` first establishes a serial reference, then compares benchmark output and records timing/performance metrics.
+`scripts/check_runs.py` first establishes a serial reference, then compares benchmark output and records timing/performance metrics.
 
 Create the serial reference before running checks:
 
@@ -146,7 +151,7 @@ Create the serial reference before running checks:
 make record-serial
 ```
 
-This writes `serial_outputs.json`. The reference uses `N=1`, `LOCK=no_lock`, and records both allowed `F` values.
+This writes `scripts/serial_outputs.json`. The reference uses `N=1`, `LOCK=no_lock`, and records both allowed `F` values.
 
 Check a lock configuration with the Makefile wrapper:
 
@@ -162,8 +167,8 @@ The Makefile wrapper always performs three runs. Its results are appended to:
 You can call `check_runs.py` directly for the same check or choose an alternate CSV file:
 
 ```sh
-python3 check_runs.py --lock tas --N 16 --F 0.5 --runs 3
-python3 check_runs.py --lock ticket --N 32 --F 0.1 --runs 3 --csv csv/custom_ticket.csv
+python3 scripts/check_runs.py --lock tas --N 16 --F 0.5 --runs 3
+python3 scripts/check_runs.py --lock ticket --N 32 --F 0.1 --runs 3 --csv csv/custom_ticket.csv
 ```
 
 Direct invocation supports:
@@ -174,14 +179,14 @@ Direct invocation supports:
 - `--runs`: currently fixed to `3`
 - `--H`: host/core count used when calculating Karp-Flatt efficiency
 - `--csv`: alternate normal-output CSV path
-- `--record-serial`: create `serial_outputs.json`
+- `--record-serial`: create `scripts/serial_outputs.json`
 - `--peterson-sweep`: run the special two-thread sweep for the three Peterson variants
 
 Example of the Peterson sweep:
 
 ```sh
-python3 check_runs.py --record-serial
-python3 check_runs.py --peterson-sweep
+python3 scripts/check_runs.py --record-serial
+python3 scripts/check_runs.py --peterson-sweep
 ```
 
 Each run is marked `ok=1` and `status=correct` only if the histogram, total, and maximum score match the serial reference. Otherwise it is reported as `incorrect`, or as a timeout/exit status for runs that cannot complete normally.
