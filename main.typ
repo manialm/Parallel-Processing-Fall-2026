@@ -307,3 +307,12 @@
   1. in variant A, a plain `int` is used, which has no protection against concurrency. During optimization the compiler might assume the variable is never changed in another thread, attempting to cache it in a register and not reading it from memory. But that will result in one thread reading a stale value for `occupied[other]` or `last`, being fooled that the lock is held by another thread and it will loop indefinitely.
   2. This happens rarely (because this variant performs better than plain int), but if the setting of `occupied[me]` is stored in the store buffer of each thread and not yet commited to memory, then both threads will read a stale value for `occupied` assuming it is unoccupied and thus entering the critical section at the same time.
 ]
+
+#item("Task", "3")[
+
+Memory orders. Use acquire to take the lock and release to free it. In 2-3 sentences, explain why this is enough (no seq_cst needed). Spin-read loops may use relaxed.
+]
+
+#answer[
+  When Thread A unlocks with `memory_order_release`, all of Thread A's writes inside the critical section (such as updates to `S->hist, S->total, and S->max_score`) become visible before the lock state is released. When Thread B later acquires that same lock with `memory_order_acquire`, it synchronizes with Thread A's release and sees all of those prior writes—which is all you need to protect the shared data inside a single lock's critical section without paying for full global seq_cst ordering across all threads and variables.
+]

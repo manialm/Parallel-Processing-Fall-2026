@@ -17,7 +17,7 @@ OBJS    := $(SRCS:%.c=$(BUILD)/%.o)
 DEPS    := $(OBJS:.o=.d)
 PDF     := $(BUILD)/main.pdf
 
-.PHONY: all run measure pdf clean record-serial check-runs
+.PHONY: all run measure fairness_test pdf clean record-serial check-runs
 
 all: $(TARGET) $(PDF)
 
@@ -51,6 +51,21 @@ measure: $(BUILD)/measure
 
 $(BUILD)/measure: measure.c log.c | $(BUILD)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ measure.c log.c $(LDLIBS) -lm
+
+H ?= $(shell nproc)
+FAIRNESS_C ?= 64
+FAIRNESS_SECONDS ?= 1
+
+fairness_test: $(BUILD)/fairness_test
+	@set -e; \
+	for lock in tas ttas ttas_backoff ticket pthread_mutex; do \
+	  for n in $(H) $$((2 * $(H))); do \
+	    ./$(BUILD)/fairness_test $$lock $$n $(FAIRNESS_C) $(FAIRNESS_SECONDS); \
+	  done; \
+	done
+
+$(BUILD)/fairness_test: fairness_test.c log.c tas.c ttas.c ttas_backoff.c ticket.c pthread_lock.c | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 pdf: $(PDF)
 
