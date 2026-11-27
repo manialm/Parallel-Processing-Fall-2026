@@ -23,22 +23,6 @@ static long diff_ns(struct timespec start, struct timespec end) {
          (end.tv_nsec - start.tv_nsec);
 }
 
-void time_private_work() {
-  struct timespec private_start, private_end;
-  const int N = 1000000;
-
-  clock_gettime(CLOCK_MONOTONIC, &private_start);
-  for (int i = 0; i < N; i++) {
-    volatile uint64_t h = private_work(i, 1);
-  }
-
-  clock_gettime(CLOCK_MONOTONIC, &private_end);
-  long ns = diff_ns(private_start, private_end);
-
-  double a = (double)(ns) / N;
-  printf("a: private_work(1) = %lfns\n", a);
-}
-
 typedef struct {
   size_t t;
 } generate_hist_arg_t;
@@ -72,7 +56,6 @@ void generate_hist_serial() {
 }
 
 int main() {
-  time_private_work();
   pthread_t threads[N];
   generate_hist_arg_t args[N];
 

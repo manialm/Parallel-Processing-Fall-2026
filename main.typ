@@ -9,7 +9,7 @@
 // --- Page & Typography Setup ---
 #set page(
   paper: "a4",
-  margin: (top: 2.5cm, bottom: 2.5cm, left: 2.2cm, right: 2.2cm),
+  margin: (top: 2.5cm, bottom: 2.5cm, left: 1.8cm, right: 1.8cm),
   // Header and footer (hidden on the title page)
   header: context {
     if counter(page).get().first() > 1 [
@@ -34,7 +34,7 @@
 
 #set text(
   font: ("Inter", "Liberation Sans"),
-  size: 11pt,
+  size: 13pt,
   fill: luma(30),
   lang: "en"
 )
@@ -47,7 +47,7 @@
 // --- Custom Helper Components ---
 
 // Clean styled box for Questions
-#let question(number, title: none, body) = {
+#let task(number, title: none, body) = {
   v(1.2em)
   block(
     width: 100%,
@@ -58,7 +58,7 @@
     breakable: false,
     [
       #text(weight: "bold", fill: accent_color, size: 11.5pt)[
-        Question #number #if title != none [: #title]
+        Task #number #if title != none [: #title]
       ]
       #v(4pt)
       #body
@@ -116,7 +116,23 @@
 
 // --- Document Content / Placeholders ---
 
-#question(1, title: "Explain the formula for W")[
+#task("1a", "1a. Calibration table. For F = 0.5 and F = 0.1, show W, C and F_measured.")
+
+#answer[
+  We ran `make measure` to calibrate the work ratios.
+  
+  #table(
+    columns: (1fr, 1fr, 1fr, 1fr, 1fr, 1fr, 1fr),
+    inset: 8pt,
+    align: center,
+    stroke: 0.5pt + luma(180),
+    [*F_target*], [*W*], [*C*], [*$a$ (ns)*], [*$t_W$ (ns)*], [*$t_C$ (ns)*], [*F_measured*],
+    [0.50], [1], [64], [60.84], [60.85], [50.09], [0.4515],
+    [0.10], [8], [64], [60.84], [449.42], [50.27], [0.1006],
+  )
+]
+
+#task(1, title: "Explain the formula for W")[
   The homework description states $W = T_C dot (1 − F) / (F dot a)$. Why?
 ]
 
@@ -129,7 +145,7 @@
   W &= C dot (1 - F) / (F dot a) $
 ]
 
-#question(2, title: "Calculating `a`")[
+#task(2, title: "Calculating `a`")[
   `private_work(1)`
 ]
 
@@ -137,8 +153,8 @@
   Calculating `a = private_work(1)` resulted in the number 118ns.
 ]
 
-#question(3)[
-Placeholder for a question without an optional subtitle. Simply delete or duplicate these #question and #answer blocks as needed for your assignment.
+#task(3)[
+Placeholder for a question without an optional subtitle. Simply delete or duplicate these #task and #answer blocks as needed for your assignment.
 ]
 
 #answer[
