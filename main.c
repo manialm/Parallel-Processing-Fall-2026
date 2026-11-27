@@ -12,6 +12,8 @@ const int W = 1;
 // number of threads
 const int N = 16;
 
+shared_t S;
+
 const int TOTAL_ITERS = 100000;
 
 struct timespec total_start, total_end;
@@ -31,7 +33,6 @@ void *generate_hist_parallel(void *arguments) {
   generate_hist_arg_t *args = (generate_hist_arg_t *)arguments;
   size_t t = args->t;
 
-  shared_t S = {0};
   for (uint64_t i = t; i < TOTAL_ITERS; i += N) {
 
     uint64_t h = private_work(i, W);
@@ -43,15 +44,9 @@ void *generate_hist_parallel(void *arguments) {
 }
 
 void generate_hist_serial() {
-  shared_t S = {0};
   for (uint64_t i = 0; i < TOTAL_ITERS; i++) {
-
     uint64_t h = private_work(i, W);
-
-    clock_gettime(CLOCK_MONOTONIC, &shared_start);
     shared_work(&S, h, C);
-    clock_gettime(CLOCK_MONOTONIC, &shared_end);
-    shared_ns_elapsed += diff_ns(shared_start, shared_end);
   }
 }
 
@@ -76,15 +71,31 @@ int main() {
 
   clock_gettime(CLOCK_MONOTONIC, &total_end);
 
+
+  printf("parallel histogram:\n");
+  for (int i = 0; i < NBUCKETS; i++) {
+    printf("hist[%d] = %lu\n", i, S.hist[i]);
+  }
+  printf("total = %lu\n", S.total);
+
   long total_ns_elapsed = diff_ns(total_start, total_end);
   printf("Total time (parallel): %ld ns (%.3f ms)\n", total_ns_elapsed,
          total_ns_elapsed / 1e6);
 
   clock_gettime(CLOCK_MONOTONIC, &total_start);
 
+  // reset shared S
+  S = (shared_t){0};
+
   generate_hist_serial();
 
   clock_gettime(CLOCK_MONOTONIC, &total_end);
+
+  printf("serial histogram:\n");
+  for (int i = 0; i < NBUCKETS; i++) {
+    printf("hist[%d] = %lu\n", i, S.hist[i]);
+  }
+  printf("total = %lu\n", S.total);
 
   total_ns_elapsed = diff_ns(total_start, total_end);
   printf("Total time: %ld ns (%.3f ms)\n", total_ns_elapsed,
